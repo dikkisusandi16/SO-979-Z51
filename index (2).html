@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e56d0">
+<title>Stok Opname</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: lembar hitung satu kolom, tab di atas (Scan / Selisih / Data), daftar baris seperti kertas stok opname. */
+:root {
+  --bg: #f2f5f9;
+  --surface: #ffffff;
+  --ink: #132033;
+  --muted: #5a6b80;
+  --line: #d8e0ea;
+  --soft: #e7edf6;
+  --accent: #0e56d0;
+  --accent-ink: #ffffff;
+  --kurang: #c0282d;
+  --kurang-bg: #fdeceb;
+  --lebih: #a24f08;
+  --lebih-bg: #fdf0dc;
+  --cocok: #17764a;
+  --cocok-bg: #e2f4ea;
+  --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1520;
+    --surface: #152130;
+    --ink: #e5ecf4;
+    --muted: #93a4b8;
+    --line: #26354a;
+    --soft: #1c2b3f;
+    --accent: #5b9bff;
+    --accent-ink: #08111d;
+    --kurang: #ff8179;
+    --kurang-bg: #3a1c1f;
+    --lebih: #f2b441;
+    --lebih-bg: #3a2d14;
+    --cocok: #4cc38a;
+    --cocok-bg: #14301f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1520;
+  --surface: #152130;
+  --ink: #e5ecf4;
+  --muted: #93a4b8;
+  --line: #26354a;
+  --soft: #1c2b3f;
+  --accent: #5b9bff;
+  --accent-ink: #08111d;
+  --kurang: #ff8179;
+  --kurang-bg: #3a1c1f;
+  --lebih: #f2b441;
+  --lebih-bg: #3a2d14;
+  --cocok: #4cc38a;
+  --cocok-bg: #14301f;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 72px;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  z-index: 10;
+}
+.wrap { max-width: 760px; margin: 0 auto; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+h1, h2, h3, p { margin: 0; }
+small, .small { font-size: 12px; color: var(--muted); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Header + tabs */
+.top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 5;
+  background: var(--bg);
+  padding-top: 14px;
+}
+.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand h1 { font-size: 19px; font-weight: 600; letter-spacing: 0.01em; }
+.brand .stamp { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 10px; border-bottom: 1px solid var(--line); }
+.tab {
+  background: none; border: 0; border-bottom: 3px solid transparent;
+  padding: 10px 4px 9px; font-weight: 500; color: var(--muted); margin-bottom: -1px;
+}
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.tab .badge { font-family: var(--font-mono); font-size: 11px; margin-left: 4px; color: var(--muted); }
+.panel { padding-top: 16px; display: grid; gap: 14px; }
+
+/* Buttons + fields */
+.btn {
+  border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink);
+  border-radius: 6px; padding: 10px 16px; font-weight: 600; min-height: 44px;
+}
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
+.btn.danger { background: transparent; color: var(--kurang); border-color: var(--kurang); font-weight: 500; }
+.btn[disabled] { opacity: 0.45; cursor: default; }
+.btn.small-btn { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+input[type="text"], input[type="search"], input[type="number"], textarea, select {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-height: 44px; width: 100%;
+}
+textarea { font-family: var(--font-mono); font-size: 13px; min-height: 180px; resize: vertical; white-space: pre; overflow: auto; }
+.field-label { display: block; font-size: 12px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 4px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+
+/* Scan */
+.scanrow { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.scanrow .grow { flex: 1 1 220px; min-width: 0; }
+.scanrow .qty { flex: 0 0 76px; }
+#scan-input { font-family: var(--font-mono); font-size: 20px; min-height: 54px; border-width: 2px; border-color: var(--accent); }
+#qty { font-family: var(--font-mono); text-align: center; min-height: 54px; }
+.scanrow .btn { min-height: 54px; }
+.msg { min-height: 22px; font-size: 14px; }
+.msg.ok { color: var(--cocok); }
+.msg.err { color: var(--kurang); }
+.progress { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.progress > i { display: block; height: 100%; background: var(--accent); width: 0; }
+.sugg { display: grid; gap: 6px; }
+.sugg button {
+  text-align: left; display: flex; justify-content: space-between; gap: 12px; align-items: baseline;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-height: 44px;
+}
+.sugg button span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.last-name { font-weight: 600; font-size: 17px; overflow-wrap: anywhere; }
+.last-codes { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.last-grid { display: grid; grid-template-columns: auto 1fr auto; gap: 10px 14px; align-items: end; margin-top: 12px; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper button { width: 48px; min-height: 48px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); font-size: 22px; line-height: 1; }
+.stepper input { width: 96px; text-align: center; font-family: var(--font-mono); font-size: 26px; font-weight: 600; min-height: 48px; padding: 4px; }
+.stat .v { font-family: var(--font-mono); font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.kurang { color: var(--kurang); }
+.lebih { color: var(--lebih); }
+.cocok { color: var(--cocok); }
+.recent { list-style: none; margin: 0; padding: 0; }
+.recent li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.recent li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.sec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+.sec-head h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+
+/* Selisih */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 6px 10px; min-height: 36px; font-size: 13px; font-weight: 500;
+}
+.chip b { font-family: var(--font-mono); font-weight: 500; margin-left: 4px; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip[aria-pressed="true"] b { color: inherit; }
+.toolbar { display: grid; grid-template-columns: 1fr 170px; gap: 8px; }
+.sumgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sumcard { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.sumcard small { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.sumcard .v { font-family: var(--font-mono); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.sumcard span { font-size: 12px; color: var(--muted); }
+.sumcard.k { background: var(--kurang-bg); border-color: transparent; }
+.sumcard.k .v { color: var(--kurang); }
+.sumcard.l { background: var(--lebih-bg); border-color: transparent; }
+.sumcard.l .v { color: var(--lebih); }
+details.opts { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+details.opts summary { padding: 11px 14px; cursor: pointer; font-size: 14px; font-weight: 500; min-height: 44px; display: flex; align-items: center; }
+details.opts .optsbody { padding: 4px 14px 14px; display: grid; gap: 12px; }
+.rep { font-size: 15px; }
+.rep td { padding: 11px 12px; }
+.rep .desc { font-weight: 500; line-height: 1.35; }
+.rep tbody tr:nth-child(even) td:not(.d) { background: color-mix(in srgb, var(--soft) 45%, transparent); }
+.sumline { font-size: 13px; color: var(--muted); }
+.sumline b { font-family: var(--font-mono); font-weight: 500; }
+.switch { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.switch input { width: 20px; height: 20px; min-height: 0; margin-top: 2px; flex: none; accent-color: var(--accent); }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.rep { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 460px; }
+.rep th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; border-bottom: 2px solid var(--line); white-space: nowrap; background: var(--soft); }
+.rep td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.rep .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rep th.num { text-align: right; }
+.rep .plu { font-family: var(--font-mono); color: var(--muted); white-space: nowrap; }
+.rep .desc { min-width: 160px; overflow-wrap: anywhere; }
+.rep .desc .sub { display: none; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.rep td.d { font-weight: 600; font-size: 15px; }
+.rep td.d.kurang { color: var(--kurang); background: var(--kurang-bg); }
+.rep td.d.lebih { color: var(--lebih); background: var(--lebih-bg); }
+.rep td.d.cocok { color: var(--cocok); }
+.rep td.d.belum { color: var(--muted); font-weight: 400; }
+.rep input.cnt-in { width: 76px; min-height: 36px; padding: 4px 8px; text-align: right; font-family: var(--font-mono); font-size: 15px; }
+.rep tfoot td { font-weight: 600; border-top: 2px solid var(--line); border-bottom: 0; background: var(--soft); }
+.rep td.empty { text-align: center; padding: 28px 12px; font-family: var(--font-body); white-space: normal; }
+.list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: end; }
+.rname { min-width: 0; }
+.rname b { font-weight: 600; overflow-wrap: anywhere; }
+.rname .codes { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.pill { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.pill.kurang { background: var(--kurang-bg); color: var(--kurang); }
+.pill.lebih { background: var(--lebih-bg); color: var(--lebih); }
+.pill.cocok { background: var(--cocok-bg); color: var(--cocok); }
+.pill.belum { background: var(--soft); color: var(--muted); }
+.nums { display: flex; gap: 14px; align-items: flex-end; }
+.nums .c { display: grid; gap: 2px; text-align: right; }
+.nums .c small { letter-spacing: 0.04em; text-transform: uppercase; font-size: 11px; }
+.nums .c .n { font-family: var(--font-mono); font-size: 17px; font-variant-numeric: tabular-nums; min-height: 38px; display: flex; align-items: center; justify-content: flex-end; }
+.nums input { width: 78px; min-height: 38px; padding: 4px 8px; text-align: right; font-family: var(--font-mono); font-size: 17px; }
+.nums .d .n { font-weight: 600; min-width: 52px; }
+.empty { padding: 28px 0; text-align: center; color: var(--muted); }
+@media (max-width: 520px) {
+  .rep { min-width: 0; }
+  .rep { font-size: 14px; }
+  .rep th, .rep td { padding: 9px 6px; }
+  .rep th:first-child, .rep td:first-child { padding-left: 10px; }
+  .rep th:last-child, .rep td:last-child { padding-right: 10px; }
+  .rep .col-plu { display: none; }
+  .rep .desc { min-width: 0; }
+  .rep .desc .sub { display: block; }
+  .rep input.cnt-in { width: 54px; padding: 4px 6px; font-size: 14px; }
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .nums { justify-content: space-between; }
+  .toolbar { grid-template-columns: 1fr; }
+}
+
+.locrow { margin-bottom: 14px; }
+.hbtn { display: block; background: none; border: 0; padding: 4px 0; margin-top: 2px; color: var(--accent); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; min-height: 28px; }
+.rep tbody tr.histrow td:not(.d) { background: var(--soft); padding: 10px 12px 12px; }
+.hist-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.loc-chip { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 13px; font-weight: 500; }
+.loc-chip b { font-family: var(--font-mono); margin-left: 4px; }
+.hist-list { list-style: none; margin: 0; padding: 0; display: grid; font-size: 13px; }
+.hist-list li { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-weight: 400; }
+.hist-list .t { font-family: var(--font-mono); color: var(--muted); }
+.hist-list .q { font-family: var(--font-mono); font-weight: 600; }
+details.lhist { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 6px; }
+details.lhist summary { cursor: pointer; font-size: 14px; font-weight: 500; min-height: 40px; display: flex; align-items: center; }
+
+.entry { border: 2px solid var(--accent); }
+.entry-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.entry-row .btn { min-height: 54px; flex: 1 1 120px; font-size: 17px; }
+
+/* Data */
+.kv { display: flex; gap: 18px; flex-wrap: wrap; }
+.note { font-size: 13px; color: var(--muted); }
+.note.warn { color: var(--lebih); }
+.btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.help { font-size: 13px; color: var(--muted); }
+.help code { font-family: var(--font-mono); font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+[hidden]{display:none!important}
+body{margin:0}
+img{max-width:100%}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Stok Opname</h1>
+      <span class="stamp" id="stamp"></span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Menu">
+      <button class="tab" role="tab" id="t-scan" data-tab="scan" aria-selected="true">Scan</button>
+      <button class="tab" role="tab" id="t-selisih" data-tab="selisih" aria-selected="false">Selisih<span class="badge" id="b-selisih"></span></button>
+      <button class="tab" role="tab" id="t-data" data-tab="data" aria-selected="false">Data</button>
+    </nav>
+  </header>
+
+  <!-- SCAN -->
+  <section class="panel" id="p-scan" role="tabpanel" aria-labelledby="t-scan">
+    <div>
+      <div class="locrow">
+        <label class="field-label" for="loc">Lokasi / rak saat ini</label>
+        <input type="text" id="loc" list="loc-list" autocomplete="off" placeholder="Contoh: Rak A1, Gudang, Chiller">
+        <datalist id="loc-list"></datalist>
+      </div>
+      <div class="scanrow">
+        <div class="grow">
+          <label class="field-label" for="scan-input">Scan barcode, kode PLU, atau ketik nama</label>
+          <input type="text" id="scan-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Arahkan scanner ke barcode">
+        </div>
+        <div class="qty" id="qty-wrap" hidden>
+          <label class="field-label" for="qty">Jml</label>
+          <input type="number" id="qty" value="1" min="1" inputmode="numeric">
+        </div>
+        <button class="btn" id="scan-go" type="button">Tambah</button>
+      </div>
+      <p class="msg" id="msg" role="status" aria-live="polite"></p>
+      <div class="card entry" id="entry" hidden>
+        <div class="sec-head"><h2>Masukkan jumlah</h2><button class="btn ghost small-btn" id="e-cancel" type="button">Batal</button></div>
+        <div class="last-name" id="e-name"></div>
+        <div class="last-codes" id="e-codes"></div>
+        <p class="small" id="e-info" style="margin-top:6px"></p>
+        <div class="entry-row">
+          <div class="stepper">
+            <button type="button" id="e-minus" aria-label="Kurangi satu">&minus;</button>
+            <input type="number" id="e-qty" inputmode="numeric" min="0" value="0" aria-label="Jumlah di lokasi ini">
+            <button type="button" id="e-plus" aria-label="Tambah satu">+</button>
+          </div>
+          <button class="btn" id="e-save" type="button">Simpan</button>
+        </div>
+      </div>
+      <div class="sugg" id="sugg" hidden></div>
+    </div>
+
+    <div>
+      <div class="sec-head"><h2>Progres</h2><span class="small mono" id="prog-pct"></span></div>
+      <p id="prog-text" class="small"></p>
+      <div class="progress"><i id="prog-bar"></i></div>
+    </div>
+
+    <div class="card" id="last" hidden>
+      <div class="sec-head"><h2>Terakhir dihitung</h2></div>
+      <div class="last-name" id="l-name"></div>
+      <div class="last-codes" id="l-codes"></div>
+      <div class="last-grid">
+        <div class="stat"><small>Sistem</small><div class="v" id="l-sys"></div></div>
+        <div class="stepper" style="justify-content:center">
+          <button type="button" id="l-minus" aria-label="Kurangi satu">&minus;</button>
+          <input type="number" id="l-cnt" inputmode="numeric" min="0" aria-label="Jumlah fisik">
+          <button type="button" id="l-plus" aria-label="Tambah satu">+</button>
+        </div>
+        <div class="stat" style="text-align:right"><small>Selisih</small><div class="v" id="l-diff"></div></div>
+      </div>
+      <details class="lhist">
+        <summary>Riwayat input barang ini</summary>
+        <div id="l-hist"></div>
+      </details>
+    </div>
+
+    <div>
+      <div class="sec-head">
+        <h2>Scan terakhir</h2>
+        <button class="btn ghost small-btn" id="undo" type="button">Batalkan scan terakhir</button>
+      </div>
+      <ul class="recent" id="recent"></ul>
+    </div>
+  </section>
+
+  <!-- SELISIH -->
+  <section class="panel" id="p-selisih" role="tabpanel" aria-labelledby="t-selisih" hidden>
+    <div class="sumgrid" id="sumline"></div>
+    <p class="help">Selisih = stok fisik dikurangi stok sistem. Minus berarti barang kurang dari catatan sistem, plus berarti lebih. Barang yang sudah cocok otomatis tidak ditampilkan.</p>
+    <div class="chips" id="chips" role="group" aria-label="Filter"></div>
+    <input type="search" id="q" placeholder="Cari nama, PLU, atau barcode" aria-label="Cari barang">
+    <details class="opts">
+      <summary>Pengaturan tampilan</summary>
+      <div class="optsbody">
+        <div>
+          <label class="field-label" for="sort">Urutan daftar</label>
+          <select id="sort">
+            <option value="data">Sesuai urutan data</option>
+            <option value="diff">Selisih terbesar di atas</option>
+          </select>
+        </div>
+        <label class="switch"><input type="checkbox" id="zero"><span>Hitung barang yang belum discan sebagai 0. Nyalakan hanya setelah semua rak selesai dihitung.</span></label>
+      </div>
+    </details>
+    <div class="tablewrap">
+      <table class="rep">
+        <thead><tr><th class="col-plu">PLU</th><th>Deskripsi</th><th class="num">Sistem</th><th class="num">Fisik</th><th class="num">Selisih</th></tr></thead>
+        <tbody id="list"></tbody>
+        <tfoot id="foot"></tfoot>
+      </table>
+    </div>
+    <div id="more" hidden><button class="btn ghost" id="more-btn" type="button">Tampilkan lebih banyak</button></div>
+    <div id="unk-wrap" hidden>
+      <div class="sec-head"><h2>Kode tidak terdaftar</h2></div>
+      <ul class="recent" id="unk"></ul>
+    </div>
+    <div class="btnrow"><button class="btn" id="export" type="button">Simpan hasil sebagai CSV</button></div>
+    <p class="note" id="export-msg" role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- DATA -->
+  <section class="panel" id="p-data" role="tabpanel" aria-labelledby="t-data" hidden>
+    <div class="card">
+      <div class="kv">
+        <div class="stat"><small>Jumlah barang</small><div class="v" id="d-n">0</div></div>
+        <div class="stat"><small>Total stok sistem</small><div class="v" id="d-sum">0</div></div>
+        <div class="stat"><small>Sudah dihitung</small><div class="v" id="d-done">0</div></div>
+      </div>
+      <p class="note" id="d-sample" style="margin-top:10px" hidden>Yang tampil sekarang adalah 40 barang contoh dari kamu. Tempel daftar lengkap di bawah untuk menggantinya.</p>
+    </div>
+
+    <div>
+      <label class="field-label" for="paste">Tempel daftar barang</label>
+      <textarea id="paste" spellcheck="false" placeholder="PLU&#9;Barcode&#9;Nama barang&#9;Stok&#10;1595&#9;899100112140&#9;SILVER QUEEN ALMOND 52G&#9;64"></textarea>
+      <p class="help" style="margin-top:6px">Satu barang per baris, urutannya <code>PLU</code> <code>Barcode</code> <code>Nama</code> <code>Stok sistem</code>, dipisah tab (salinan dari Excel atau Sheets) atau spasi. Barcode boleh 0 untuk barang tanpa barcode; barang itu dicari lewat PLU atau nama.</p>
+    </div>
+    <div class="btnrow">
+      <button class="btn" id="load" type="button">Muat data</button>
+    </div>
+    <p class="note" id="load-msg" role="status" aria-live="polite"></p>
+
+    <div class="card">
+      <label class="switch" style="margin-bottom:12px"><input type="checkbox" id="quick"><span>Mode cepat: setiap scan langsung ditambah 1, tanpa mengisi jumlah. Cocok kalau barang discan satu per satu.</span></label>
+      <label class="switch"><input type="checkbox" id="hidekb"><span>Sembunyikan keyboard di HP saat scan. Nyalakan kalau memakai PDA atau scanner Bluetooth.</span></label>
+    </div>
+
+    <div class="btnrow">
+      <button class="btn danger" id="reset-counts" type="button">Hapus semua hitungan</button>
+      <button class="btn danger" id="reset-all" type="button">Hapus data &amp; hitungan</button>
+    </div>
+    <p class="note warn" id="store-note" hidden>Penyimpanan di browser ini tidak aktif, jadi hitungan hilang kalau halaman ditutup. Simpan CSV secara berkala.</p>
+    <p class="note">Data dan hitungan tersimpan di browser perangkat ini saja. Pakai Simpan CSV di tab Selisih untuk cadangan atau untuk dibuka di Excel.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'stok-opname-v1';
+  var SAMPLE = [
+    '1595 899100112140 SILVER QUEEN ALMOND 52G 64',
+    '5330 899317611006 LANG M.KAYU PUTIH 120ML 4',
+    '5867 888600810109 AQUA AIR MNRL PET 1500ML 503',
+    '113079 899294612200 TROPICAL MYK GRG PET 2L 57',
+    '118898 899100210323 GOOD DAY 3IN1 MOCACINNO 10X20G 6',
+    '120333 899600160014 PUCUK HARUM TEH PET 350ML 432',
+    '120766 899909992069 SGM EKSPLOR 1+ MADU BOX 900G 19',
+    '120767 899909992071 SGM EKSPLOR 1+ VANILA BOX 900G 12',
+    '125122 888600810104 AQUA AIR MNRL CRT 48X220ML 3',
+    '192730 899262802015 BIMOLI MYK GRG PCH 2L 61',
+    '196009 899269640444 BEAR BRAND STERIL CAN 189ML 20',
+    '230169 8097448 KINDER JOY FOR BOYS 20G 50',
+    '230170 8076825 KINDER JOY FOR GIRLS 20G 27',
+    '244111 899337950023 SUNCO MYK GRG PCH 2L 272',
+    '400552 899100212201 ABC MILK COFFEE PET 180ML 116',
+    '401181 899275300401 FF SKM PUTIH PCH 535G 80',
+    '401698 899701363001 PSM GULA PREMIUM 1KG 0',
+    '413095 899401600821 ALFA ECO BAG 30X40 AST 18',
+    '414212 899300700390 INDOMILK KKM PUTIH PCH 535G 74',
+    '414633 899401600835 ALFA ECO BAG 38X45 AST 51',
+    '415196 899720444039 PAROTI KRIM MESSES (AR) 200G 4',
+    '417804 899320034831 KANZLER SGL ORI 65G 42',
+    '417805 899320034631 KANZLER SGL KEJU 65G 54',
+    '418604 0 RAW CUP PLASTIK PP BEANSPOT16OZ 1708',
+    '418605 0 RAW HOT BEAN SPOT CUP 8OZ SET 1142',
+    '421454 899401600941 ALFAMART FAC TISSUE PACK 220S 101',
+    '421456 899401600940 ALFAMART FAC TISSUE 400S 67',
+    '423992 899320034571 KANZLER SGL HOT 65G 50',
+    '425651 899300700655 INDOMILK COKELAT 6X115ML 4',
+    '432393 899886620289 GOLDA CAPPUCCINO PET 200ML 216',
+    '434860 899275372169 ORI OMELA UHT 1000ML 65',
+    '435578 899320066824 KANZLER SGL GOCHUJANG 60G 33',
+    '435736 899320066898 KANZLER BAKSO HOT 48G 62',
+    '440715 880960137901 GLAD2GLOW MOIST POMEGRANATE 30G 4',
+    '441258 899600160105 COLLAGENA STERIL CAN 189ML 58',
+    '443194 880961837654 GLAD2GLOW FW BLUBERRY 70ML 5',
+    '443704 899320723028 FIESTA RTG SOSIS SPICYKOREAN60G 82',
+    '445037 880965263789 GLAD2GLOW MOIST PEACH RETNL 30G 4',
+    '465771 899320000000 KANZLER BAKSO GOCHUJANG 55G 59',
+    '990055 899600160026 LE MINERALE AIR MNRL PET 600ML 732'
+  ].join('\n');
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmt(n) { return Number(n).toLocaleString('id-ID'); }
+  function sgn(n) { return n > 0 ? '+' + fmt(n) : n < 0 ? '−' + fmt(-n) : '0'; }
+
+  /* ---------- Parsing & pencocokan ---------- */
+
+  function parseData(text) {
+    var items = [], bad = [];
+    String(text).split(/\r?\n/).forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) return;
+      var plu, bar, name, qty;
+      var parts = line.split('\t').map(function (s) { return s.trim(); });
+      if (parts.length >= 4) {
+        plu = parts[0]; bar = parts[1];
+        qty = parts[parts.length - 1];
+        name = parts.slice(2, parts.length - 1).filter(Boolean).join(' ');
+      } else {
+        var m = line.match(/^(\S+)\s+(\S+)\s+(.+?)\s+(-?[\d.,]+)$/);
+        if (!m) { bad.push(line); return; }
+        plu = m[1]; bar = m[2]; name = m[3]; qty = m[4];
+      }
+      var n = parseFloat(String(qty).replace(/\./g, '').replace(',', '.'));
+      if (!plu || !name || !isFinite(n)) { bad.push(line); return; }
+      items.push({ plu: plu, bar: bar === '0' ? '' : bar, name: name, sys: n, cnt: null });
+    });
+    return { items: items, bad: bad };
+  }
+
+  function norm(s) { return String(s).trim().replace(/^0+(?=\d)/, ''); }
+
+  var barMap = new Map(), pluMap = new Map();
+  function buildIndex(items) {
+    barMap = new Map(); pluMap = new Map();
+    items.forEach(function (it, i) {
+      if (it.bar) barMap.set(norm(it.bar), i);
+      pluMap.set(norm(it.plu), i);
+    });
+  }
+
+  /* Barcode di data sering tanpa digit pengecek (EAN-13 dipotong jadi 12),
+     sedangkan scanner membaca lengkap. Jadi kode hasil scan dicoba juga tanpa digit terakhir. */
+  function lookup(code) {
+    var n = norm(code);
+    if (!n) return -1;
+    if (barMap.has(n)) return barMap.get(n);
+    if (pluMap.has(n)) return pluMap.get(n);
+    if (n.length >= 7 && barMap.has(n.slice(0, -1))) return barMap.get(n.slice(0, -1));
+    return -1;
+  }
+
+  function searchName(q) {
+    var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    var out = [];
+    if (!words.length) return out;
+    for (var i = 0; i < S.items.length && out.length < 8; i++) {
+      var hay = (S.items[i].name + ' ' + S.items[i].plu).toLowerCase();
+      if (words.every(function (w) { return hay.indexOf(w) !== -1; })) out.push(i);
+    }
+    return out;
+  }
+
+  /* ---------- State ---------- */
+
+  var S = { items: [], unknown: {}, history: [], logs: {}, loc: '', quick: false, zero: false, sample: false, hideKb: false, last: -1 };
+  var storeOk = true;
+  var view = { tab: 'scan', filter: 'all', q: '', sort: 'data', limit: 200, open: {} };
+
+  function loadState() {
+    try {
+      var r = localStorage.getItem(KEY);
+      if (r) {
+        var o = JSON.parse(r);
+        if (o && Array.isArray(o.items)) return o;
+      }
+    } catch (e) { storeOk = false; }
+    return null;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); storeOk = true; }
+    catch (e) { storeOk = false; }
+    $('store-note').hidden = storeOk;
+  }
+
+  var stored = loadState();
+  if (stored) {
+    S = Object.assign(S, stored);
+  } else {
+    S.items = parseData(SAMPLE).items;
+    S.sample = true;
+  }
+  buildIndex(S.items);
+
+  /* ---------- Umpan balik ---------- */
+
+  var audio = null;
+  function beep(ok) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audio) audio = new AC();
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'square'; o.frequency.value = ok ? 1000 : 240;
+      g.gain.value = 0.06;
+      o.connect(g); g.connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + (ok ? 0.07 : 0.22));
+    } catch (e) { /* tanpa suara */ }
+    try { if (navigator.vibrate) navigator.vibrate(ok ? 25 : [60, 40, 60]); } catch (e) { /* abaikan */ }
+  }
+  function setMsg(text, kind) {
+    var m = $('msg');
+    m.textContent = text;
+    m.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  /* ---------- Hitung ---------- */
+
+  /* Riwayat input per barang: kapan, berapa, dan di lokasi mana. */
+  function logIt(it, d, kind) {
+    if (!S.logs) S.logs = {};
+    var a = S.logs[it.plu] || (S.logs[it.plu] = []);
+    a.push({ t: Date.now(), d: d, loc: S.loc || '', k: kind || 's' });
+  }
+  function nlog(plu) { return S.logs && S.logs[plu] ? S.logs[plu].length : 0; }
+  function locKey(e) { return e.k === 'c' ? 'Koreksi manual' : (e.loc || 'Tanpa lokasi'); }
+  function byLoc(plu) {
+    var by = {}, order = [];
+    ((S.logs && S.logs[plu]) || []).forEach(function (e) {
+      var k = locKey(e);
+      if (!(k in by)) { by[k] = 0; order.push(k); }
+      by[k] += e.d;
+    });
+    return { by: by, order: order };
+  }
+  function fmtTime(t) {
+    var d = new Date(t), p = function (n) { return String(n).padStart(2, '0'); };
+    var hm = p(d.getHours()) + ':' + p(d.getMinutes());
+    return d.toDateString() === new Date().toDateString() ? hm : p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + hm;
+  }
+  function histHtml(plu) {
+    var a = (S.logs && S.logs[plu]) || [];
+    if (!a.length) return '<p class="small">Belum ada riwayat input untuk barang ini.</p>';
+    var g = byLoc(plu);
+    var chips = g.order.map(function (k) {
+      return '<span class="loc-chip">' + esc(k) + '<b>' + sgn(g.by[k]) + '</b></span>';
+    }).join('');
+    var list = a.slice().reverse().map(function (e) {
+      return '<li><span class="t">' + fmtTime(e.t) + '</span><span>' + esc(locKey(e)) + '</span><span class="q">' + sgn(e.d) + '</span></li>';
+    }).join('');
+    return '<div class="hist-chips">' + chips + '</div><ul class="hist-list">' + list + '</ul>';
+  }
+  function locSummary(plu) {
+    var g = byLoc(plu);
+    return g.order.map(function (k) { return k + ': ' + g.by[k]; }).join(' | ');
+  }
+  function corrLog(it, before) {
+    var diff = (it.cnt || 0) - before;
+    if (diff) logIt(it, diff, 'c');
+  }
+
+  function count(idx, d, kind) {
+    var it = S.items[idx];
+    var prev = it.cnt;
+    it.cnt = Math.max(0, (prev === null ? 0 : prev) + d);
+    S.history.push({ idx: idx, d: d, prev: prev });
+    logIt(it, d, kind);
+    if (S.history.length > 300) S.history.shift();
+    S.last = idx;
+    save();
+  }
+  function undo() {
+    var h = S.history.pop();
+    if (!h) return;
+    if (h.unk !== undefined) {
+      S.unknown[h.unk] = (S.unknown[h.unk] || 0) - h.d;
+      if (S.unknown[h.unk] <= 0) delete S.unknown[h.unk];
+      setMsg('Scan ' + h.unk + ' dibatalkan.', '');
+    } else if (S.items[h.idx]) {
+      S.items[h.idx].cnt = h.prev;
+      var lg = S.logs && S.logs[S.items[h.idx].plu];
+      if (lg && lg.length) lg.pop();
+      setMsg('Scan ' + S.items[h.idx].name + ' dibatalkan.', '');
+    }
+    save(); renderAll();
+  }
+  function qtyPer() { return Math.max(1, parseInt($('qty').value, 10) || 1); }
+
+  /* Alur biasa: scan barang, lalu isi jumlah yang ada di lokasi itu (mulai dari 0 tiap kali). */
+  var pend = -1, pq = 0;
+  function setQ(n) { pq = Math.max(0, n); $('e-qty').value = pq; }
+  function bumpEntry() {
+    setQ((parseInt($('e-qty').value, 10) || 0) + 1);
+    beep(true);
+    setMsg(S.items[pend].name + ': ' + pq + ' (belum disimpan, tekan Simpan)', 'ok');
+  }
+  function renderEntry() {
+    var box = $('entry');
+    var it = S.items[pend];
+    if (pend < 0 || !it) { box.hidden = true; return; }
+    box.hidden = false;
+    $('e-name').textContent = it.name;
+    $('e-codes').textContent = codesText(it);
+    var g = byLoc(it.plu);
+    var parts = g.order.map(function (k) { return k + ' ' + g.by[k]; });
+    $('e-info').textContent = 'Sistem ' + fmt(it.sys) + ' · sudah dihitung ' + fmt(it.cnt || 0) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + (S.loc ? ' · lokasi sekarang: ' + S.loc : '') + '. Scan barang ini lagi untuk +1.';
+  }
+  function commitEntry() {
+    if (pend < 0) return;
+    var idx = pend, q = parseInt($('e-qty').value, 10) || 0;
+    pend = -1;
+    $('entry').hidden = true;
+    if (q > 0) {
+      count(idx, q);
+      beep(true);
+      setMsg(S.items[idx].name + ' +' + q + (S.loc ? ' di ' + S.loc : ''), 'ok');
+    }
+  }
+  function openEntry(idx) {
+    commitEntry();
+    pend = idx;
+    S.last = idx;
+    setQ(0);
+    renderAll();
+    $('scan-input').focus();
+  }
+  function hit(idx, q) {
+    hideSugg();
+    if (S.quick) {
+      count(idx, q); beep(true);
+      setMsg(S.items[idx].name + ' +' + q + (S.loc ? ' di ' + S.loc : ''), 'ok');
+      finishScan();
+      return;
+    }
+    beep(true);
+    setMsg('', '');
+    $('scan-input').value = '';
+    openEntry(idx);
+  }
+  function saveEntry() {
+    if (pend < 0) return;
+    var q = parseInt($('e-qty').value, 10) || 0;
+    if (q <= 0) { setMsg('Jumlah masih 0. Isi jumlah dulu, atau tekan Batal.', 'err'); $('e-qty').focus(); return; }
+    commitEntry();
+    finishScan();
+  }
+
+  function handleScan(raw) {
+    var code = raw.trim();
+    var input = $('scan-input');
+    if (!code) { if (pend >= 0) saveEntry(); else input.focus(); return; }
+    var i0 = lookup(code);
+    if (!S.quick && pend >= 0 && i0 === pend) {
+      bumpEntry();
+      input.value = '';
+      hideSugg();
+      input.focus();
+      return;
+    }
+    commitEntry();
+    var q = qtyPer();
+    var idx = lookup(code);
+    if (idx >= 0) { hit(idx, q); return; }
+    if (/[a-z]/i.test(code)) {
+      var res = searchName(code);
+      if (res.length === 1) { hit(res[0], q); return; }
+      if (res.length > 1) { showSugg(res); setMsg('Pilih salah satu barang.', ''); return; }
+      beep(false);
+      setMsg('Tidak ada barang bernama "' + code + '".', 'err');
+      hideSugg();
+      return;
+    }
+    S.unknown[code] = (S.unknown[code] || 0) + q;
+    S.history.push({ unk: code, d: q });
+    save(); beep(false);
+    setMsg('Kode ' + code + ' tidak ada di data. Dicatat di Kode tidak terdaftar.', 'err');
+    finishScan();
+  }
+  function finishScan() {
+    $('scan-input').value = '';
+    $('qty').value = 1;
+    renderAll();
+    $('scan-input').focus();
+  }
+
+  function showSugg(list) {
+    var box = $('sugg');
+    box.innerHTML = list.map(function (i) {
+      var it = S.items[i];
+      return '<button type="button" data-i="' + i + '"><span>' + esc(it.name) + '</span><span class="mono small">' + esc(it.plu) + ' · sistem ' + fmt(it.sys) + '</span></button>';
+    }).join('');
+    box.hidden = false;
+  }
+  function hideSugg() { $('sugg').hidden = true; $('sugg').innerHTML = ''; }
+
+  /* ---------- Status & selisih ---------- */
+
+  function eff(it) { return it.cnt !== null ? it.cnt : (S.zero ? 0 : null); }
+  function statusOf(it) {
+    var c = eff(it);
+    if (c === null) return 'belum';
+    var d = c - it.sys;
+    return d === 0 ? 'cocok' : d < 0 ? 'kurang' : 'lebih';
+  }
+  var LABEL = { kurang: 'Kurang', lebih: 'Lebih', cocok: 'Cocok', belum: 'Belum' };
+  function codesText(it) { return it.plu + (it.bar ? ' · ' + it.bar : ' · tanpa barcode'); }
+
+  function tally() {
+    var t = { all: 0, total: S.items.length, selisih: 0, kurang: 0, lebih: 0, cocok: 0, belum: 0, uKurang: 0, uLebih: 0 };
+    S.items.forEach(function (it) {
+      var s = statusOf(it);
+      t[s]++;
+      if (s !== 'cocok') t.all++;
+      if (s === 'kurang') { t.selisih++; t.uKurang += it.sys - eff(it); }
+      if (s === 'lebih') { t.selisih++; t.uLebih += eff(it) - it.sys; }
+    });
+    return t;
+  }
+
+  /* ---------- Render ---------- */
+
+  function renderScan() {
+    var n = S.items.length;
+    var done = S.items.filter(function (i) { return i.cnt !== null; }).length;
+    $('prog-text').textContent = n
+      ? fmt(done) + ' dari ' + fmt(n) + ' barang sudah dihitung'
+      : 'Belum ada data barang. Buka tab Data dan tempel daftar barang.';
+    $('prog-pct').textContent = n ? Math.round(done / n * 100) + '%' : '';
+    $('prog-bar').style.width = n ? (done / n * 100) + '%' : '0%';
+
+    var it = S.items[S.last];
+    var box = $('last');
+    if (!it) { box.hidden = true; }
+    else {
+      box.hidden = false;
+      $('l-name').textContent = it.name;
+      $('l-codes').textContent = codesText(it);
+      $('l-sys').textContent = fmt(it.sys);
+      var c = it.cnt === null ? 0 : it.cnt;
+      if (document.activeElement !== $('l-cnt')) $('l-cnt').value = c;
+      var d = c - it.sys;
+      var df = $('l-diff');
+      df.textContent = sgn(d);
+      df.className = 'v ' + (d === 0 ? 'cocok' : d < 0 ? 'kurang' : 'lebih');
+      $('l-hist').innerHTML = histHtml(it.plu);
+    }
+
+    var rec = S.history.slice(-6).reverse().map(function (h) {
+      if (h.unk !== undefined) return '<li><span>' + esc(h.unk) + ' <small>(tidak terdaftar)</small></span><span class="mono">+' + fmt(h.d) + '</span></li>';
+      var x = S.items[h.idx];
+      return x ? '<li><span>' + esc(x.name) + '</span><span class="mono">' + (h.d > 0 ? '+' : '−') + fmt(Math.abs(h.d)) + '</span></li>' : '';
+    }).join('');
+    $('recent').innerHTML = rec || '<li><span class="small">Belum ada scan.</span></li>';
+    $('undo').disabled = !S.history.length;
+    renderEntry();
+    var locs = {};
+    Object.keys(S.logs || {}).forEach(function (p) { S.logs[p].forEach(function (e) { if (e.loc) locs[e.loc] = 1; }); });
+    $('loc-list').innerHTML = Object.keys(locs).map(function (l) { return '<option value="' + esc(l) + '">'; }).join('');
+  }
+
+  var FILTERS = [['all', 'Perlu dicek'], ['kurang', 'Kurang'], ['lebih', 'Lebih'], ['cocok', 'Cocok'], ['belum', 'Belum discan']];
+
+  function renderReport() {
+    var t = tally();
+    $('b-selisih').textContent = t.selisih ? t.selisih : '';
+    $('chips').innerHTML = FILTERS.map(function (f) {
+      return '<button type="button" class="chip" data-f="' + f[0] + '" aria-pressed="' + (view.filter === f[0]) + '">' + f[1] + '<b>' + fmt(t[f[0]]) + '</b></button>';
+    }).join('');
+    var net = t.uLebih - t.uKurang;
+    $('sumline').innerHTML =
+      '<div class="sumcard k"><small>Kurang</small><div class="v">' + (t.uKurang ? '−' : '') + fmt(t.uKurang) + '</div><span>' + fmt(t.kurang) + ' barang</span></div>' +
+      '<div class="sumcard l"><small>Lebih</small><div class="v">' + (t.uLebih ? '+' : '') + fmt(t.uLebih) + '</div><span>' + fmt(t.lebih) + ' barang</span></div>' +
+      '<div class="sumcard"><small>Belum discan</small><div class="v">' + fmt(t.belum) + '</div><span>dari ' + fmt(t.total) + ' barang</span></div>';
+
+    var q = view.q.trim().toLowerCase();
+    var rows = [];
+    S.items.forEach(function (it, i) {
+      var s = statusOf(it);
+      if (view.filter === 'all' && s === 'cocok') return;
+      if (view.filter === 'selisih' && s !== 'kurang' && s !== 'lebih') return;
+      if (view.filter !== 'all' && view.filter !== 'selisih' && s !== view.filter) return;
+      if (q && (it.name + ' ' + it.plu + ' ' + it.bar).toLowerCase().indexOf(q) === -1) return;
+      rows.push(i);
+    });
+    if (view.sort === 'diff') {
+      var key = function (i) { var c = eff(S.items[i]); return c === null ? -1 : Math.abs(c - S.items[i].sys); };
+      rows.sort(function (a, b) { return key(b) - key(a); });
+    }
+    var shown = rows.slice(0, view.limit);
+    var tSys = 0, tFis = 0, tDif = 0;
+    rows.forEach(function (i) {
+      var it = S.items[i], c = eff(it);
+      if (c !== null) { tSys += it.sys; tFis += c; tDif += c - it.sys; }
+    });
+    $('list').innerHTML = shown.length ? shown.map(function (i) {
+      var it = S.items[i], s = statusOf(it), c = eff(it);
+      var d = c === null ? null : c - it.sys;
+      return '<tr data-i="' + i + '">' +
+        '<td class="plu col-plu">' + esc(it.plu) + '</td>' +
+        '<td class="desc">' + esc(it.name) + '<span class="sub">' + esc(it.plu) + '</span><button type="button" class="hbtn" data-h="' + esc(it.plu) + '" aria-expanded="' + (view.open[it.plu] ? 'true' : 'false') + '">Riwayat (' + nlog(it.plu) + ')</button></td>' +
+        '<td class="num">' + fmt(it.sys) + '</td>' +
+        '<td class="num"><input class="cnt-in" type="number" inputmode="numeric" min="0" aria-label="Jumlah fisik ' + esc(it.name) + '" value="' + (it.cnt === null ? '' : it.cnt) + '" placeholder="—"></td>' +
+        '<td class="num d ' + s + '">' + (d === null ? '—' : sgn(d)) + '</td>' +
+        '</tr>' + (view.open[it.plu] ? '<tr class="histrow"><td colspan="5">' + histHtml(it.plu) + '</td></tr>' : '');
+    }).join('') : '<tr><td class="empty" colspan="5">' + (S.items.length ? (view.filter === 'all' && !q ? 'Semua barang sudah cocok.' : 'Tidak ada barang untuk filter ini.') : 'Belum ada data barang.') + '</td></tr>';
+    $('foot').innerHTML = shown.length ? '<tr><td class="col-plu"></td><td>Total (barang yang sudah dihitung)</td><td class="num">' + fmt(tSys) + '</td><td class="num">' + fmt(tFis) + '</td><td class="num ' + (tDif < 0 ? 'kurang' : tDif > 0 ? 'lebih' : 'cocok') + '">' + sgn(tDif) + '</td></tr>' : '';
+    $('more').hidden = rows.length <= view.limit;
+    $('more-btn').textContent = 'Tampilkan lebih banyak (' + fmt(rows.length - view.limit) + ' lagi)';
+    $('zero').checked = !!S.zero;
+
+    var unk = Object.keys(S.unknown);
+    $('unk-wrap').hidden = !unk.length;
+    $('unk').innerHTML = unk.map(function (k) {
+      return '<li><span class="mono">' + esc(k) + '</span><span class="mono">' + fmt(S.unknown[k]) + '</span></li>';
+    }).join('');
+  }
+
+  function renderData() {
+    var sum = S.items.reduce(function (a, i) { return a + i.sys; }, 0);
+    $('d-n').textContent = fmt(S.items.length);
+    $('d-sum').textContent = fmt(sum);
+    $('d-done').textContent = fmt(S.items.filter(function (i) { return i.cnt !== null; }).length);
+    $('d-sample').hidden = !S.sample;
+    $('hidekb').checked = !!S.hideKb;
+    $('quick').checked = !!S.quick;
+    $('qty-wrap').hidden = !S.quick;
+    $('scan-input').setAttribute('inputmode', S.hideKb ? 'none' : 'text');
+    $('store-note').hidden = storeOk;
+  }
+
+  function renderAll() { renderScan(); renderReport(); renderData(); }
+
+  /* ---------- Tab ---------- */
+
+  function showTab(name, focusScan) {
+    if (['scan', 'selisih', 'data'].indexOf(name) === -1) name = 'scan';
+    view.tab = name;
+    ['scan', 'selisih', 'data'].forEach(function (t) {
+      $('p-' + t).hidden = t !== name;
+      $('t-' + t).setAttribute('aria-selected', String(t === name));
+    });
+    if (name === 'scan' && focusScan) $('scan-input').focus();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Event ---------- */
+
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = b.getAttribute('data-tab');
+      try { location.hash = t; } catch (e) { /* abaikan */ }
+      showTab(t, true);
+    });
+  });
+  window.addEventListener('hashchange', function () {
+    var h = location.hash.slice(1);
+    if (h && h !== view.tab) showTab(h, false);
+  });
+
+  var scanInput = $('scan-input');
+  scanInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); handleScan(scanInput.value); }
+  });
+  scanInput.addEventListener('input', function () {
+    var v = scanInput.value.trim();
+    if (/[a-z]/i.test(v) && v.length >= 2) { var r = searchName(v); if (r.length) showSugg(r); else hideSugg(); }
+    else hideSugg();
+  });
+  $('scan-go').addEventListener('click', function () { handleScan(scanInput.value); });
+  $('sugg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-i]');
+    if (!b) return;
+    var i = parseInt(b.getAttribute('data-i'), 10), q = qtyPer();
+    hit(i, q);
+  });
+  $('undo').addEventListener('click', undo);
+  $('loc').addEventListener('input', function () { S.loc = $('loc').value.trim(); save(); });
+  $('loc').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); $('scan-input').focus(); }
+  });
+  $('list').addEventListener('click', function (e) {
+    var b = e.target.closest('button.hbtn');
+    if (!b) return;
+    var p = b.getAttribute('data-h');
+    view.open[p] = !view.open[p];
+    renderReport();
+  });
+
+  function adjustLast(d) {
+    if (!S.items[S.last]) return;
+    count(S.last, d);
+    renderAll();
+  }
+  $('l-plus').addEventListener('click', function () { adjustLast(1); });
+  $('l-minus').addEventListener('click', function () { adjustLast(-1); });
+  $('l-cnt').addEventListener('change', function () {
+    var it = S.items[S.last];
+    if (!it) return;
+    var v = parseFloat($('l-cnt').value);
+    var before = it.cnt || 0;
+    it.cnt = isFinite(v) ? Math.max(0, v) : null;
+    corrLog(it, before);
+    S.history = S.history.filter(function (h) { return h.idx !== S.last; });
+    save(); renderAll();
+  });
+
+  $('chips').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-f]');
+    if (!b) return;
+    view.filter = b.getAttribute('data-f'); view.limit = 200;
+    renderReport();
+  });
+  $('q').addEventListener('input', function () { view.q = $('q').value; view.limit = 200; renderReport(); });
+  $('sort').addEventListener('change', function () { view.sort = $('sort').value; renderReport(); });
+  $('zero').addEventListener('change', function () { S.zero = $('zero').checked; save(); renderAll(); });
+  $('more-btn').addEventListener('click', function () { view.limit += 200; renderReport(); });
+  $('list').addEventListener('change', function (e) {
+    var inp = e.target.closest('input.cnt-in');
+    if (!inp) return;
+    var tr = inp.closest('tr');
+    var i = parseInt(tr.getAttribute('data-i'), 10);
+    var v = parseFloat(inp.value);
+    var before = S.items[i].cnt || 0;
+    S.items[i].cnt = isFinite(v) ? Math.max(0, v) : null;
+    corrLog(S.items[i], before);
+    S.history = S.history.filter(function (h) { return h.idx !== i; });
+    save(); renderAll();
+  });
+
+  $('hidekb').addEventListener('change', function () { S.hideKb = $('hidekb').checked; save(); renderData(); });
+  $('quick').addEventListener('change', function () { S.quick = $('quick').checked; save(); commitEntry(); renderAll(); });
+  $('e-save').addEventListener('click', saveEntry);
+  $('e-cancel').addEventListener('click', function () {
+    pend = -1; $('entry').hidden = true;
+    setMsg('Dibatalkan, tidak ada jumlah yang disimpan.', '');
+    $('scan-input').focus();
+  });
+  $('e-plus').addEventListener('click', function () { setQ((parseInt($('e-qty').value, 10) || 0) + 1); });
+  $('e-minus').addEventListener('click', function () { setQ((parseInt($('e-qty').value, 10) || 0) - 1); });
+  $('e-qty').addEventListener('focus', function () { try { this.select(); } catch (x) { /* abaikan */ } });
+  $('e-qty').addEventListener('input', function () {
+    if (/^\d{0,6}$/.test(this.value)) pq = parseInt(this.value, 10) || 0;
+  });
+  $('e-qty').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var v = $('e-qty').value.trim();
+    if (/^\d{7,}$/.test(v)) { $('e-qty').value = pq; handleScan(v); return; }
+    saveEntry();
+  });
+
+  /* Dua ketukan sebagai konfirmasi, karena dialog bawaan browser tidak muncul di sini. */
+  function disarm(btn) {
+    clearTimeout(btn._t);
+    if (btn.dataset.armed === '1') btn.textContent = btn.dataset.orig;
+    btn.dataset.armed = '0';
+  }
+  function twoTap(btn, need, fn) {
+    btn.addEventListener('click', function () {
+      if (!need()) { fn(); return; }
+      if (btn.dataset.armed === '1') { disarm(btn); fn(); return; }
+      btn.dataset.armed = '1';
+      btn.dataset.orig = btn.textContent;
+      btn.textContent = 'Ketuk lagi untuk yakin';
+      btn._t = setTimeout(function () { disarm(btn); }, 4000);
+    });
+  }
+  function hasCounts() { return S.items.some(function (i) { return i.cnt !== null; }) || Object.keys(S.unknown).length > 0; }
+
+  twoTap($('load'), hasCounts, function () {
+    var r = parseData($('paste').value);
+    if (!r.items.length) {
+      $('load-msg').textContent = 'Tidak ada baris yang terbaca. Pastikan tiap baris berisi PLU, barcode, nama, dan stok.';
+      return;
+    }
+    S.items = r.items; S.unknown = {}; S.history = []; S.logs = {}; S.last = -1; S.sample = false;
+    buildIndex(S.items);
+    save();
+    $('load-msg').textContent = fmt(r.items.length) + ' barang dimuat.' + (r.bad.length ? ' ' + fmt(r.bad.length) + ' baris dilewati karena formatnya tidak cocok, contoh: ' + r.bad.slice(0, 2).join(' | ') : '');
+    $('paste').value = '';
+    renderAll();
+  });
+  twoTap($('reset-counts'), hasCounts, function () {
+    S.items.forEach(function (i) { i.cnt = null; });
+    S.unknown = {}; S.history = []; S.logs = {}; S.last = -1;
+    save(); renderAll();
+    $('load-msg').textContent = 'Semua hitungan dihapus.';
+  });
+  twoTap($('reset-all'), function () { return S.items.length > 0; }, function () {
+    S.items = []; S.unknown = {}; S.history = []; S.logs = {}; S.last = -1; S.sample = false;
+    buildIndex(S.items);
+    save(); renderAll();
+    $('load-msg').textContent = 'Semua data dihapus. Tempel daftar barang untuk mulai lagi.';
+  });
+
+  /* ---------- Ekspor ---------- */
+
+  function csvCell(v) {
+    var s = String(v);
+    return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function buildCsv() {
+    var head = ['PLU', 'Barcode', 'Nama', 'Stok Sistem', 'Stok Fisik', 'Selisih', 'Status', 'Riwayat Lokasi'];
+    var lines = [head.join(';')];
+    S.items.forEach(function (it) {
+      var c = eff(it), s = statusOf(it);
+      lines.push([it.plu, it.bar, it.name, it.sys, c === null ? '' : c, c === null ? '' : c - it.sys, LABEL[s], locSummary(it.plu)].map(csvCell).join(';'));
+    });
+    Object.keys(S.unknown).forEach(function (k) {
+      lines.push(['', k, '(tidak terdaftar)', '', S.unknown[k], '', 'Tidak terdaftar', ''].map(csvCell).join(';'));
+    });
+    return '﻿' + lines.join('\r\n');
+  }
+  function today() {
+    var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  var downloads = null;
+  $('export').addEventListener('click', function () {
+    var msg = $('export-msg');
+    if (!S.items.length) { msg.textContent = 'Belum ada data untuk disimpan.'; return; }
+    if (!downloads) {
+      try {
+        var blob = new Blob([buildCsv()], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'stok-opname-' + today() + '.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+        msg.textContent = 'CSV diunduh.';
+      } catch (err) { msg.textContent = 'CSV tidak bisa diunduh di browser ini.'; }
+      return;
+    }
+    downloads.save({ filename: 'stok-opname-' + today() + '.csv', data: buildCsv() }).then(function () {
+      msg.textContent = 'CSV tersimpan.';
+    }).catch(function (err) {
+      msg.textContent = err && err.code === 'declined' ? 'Penyimpanan dibatalkan.' : 'CSV tidak bisa disimpan dari tampilan ini. Buka halaman ini di browser lalu coba lagi.';
+    });
+  });
+  if (window.claude && window.claude.use) {
+    window.claude.use('downloads').then(function (d) { downloads = d; }).catch(function () { downloads = null; });
+  }
+
+  /* ---------- Mulai ---------- */
+
+  $('loc').value = S.loc || '';
+  $('stamp').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  $('zero').checked = !!S.zero;
+  save();
+  renderAll();
+  var h0 = location.hash.slice(1);
+  showTab(h0 || 'scan', true);
+})();
+</script>
+
+</body>
+</html>

@@ -259,6 +259,7 @@ details.lhist summary { cursor: pointer; font-size: 14px; font-weight: 500; min-
 .kv { display: flex; gap: 18px; flex-wrap: wrap; }
 .note { font-size: 13px; color: var(--muted); }
 .note.warn { color: var(--lebih); }
+.note.ok { color: var(--cocok); }
 .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .help { font-size: 13px; color: var(--muted); }
 .help code { font-family: var(--font-mono); font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
@@ -409,6 +410,32 @@ img{max-width:100%}
       <button class="btn" id="load" type="button">Muat data</button>
     </div>
     <p class="note" id="load-msg" role="status" aria-live="polite"></p>
+
+    <div class="card" id="sync-card">
+      <div class="sec-head"><h2>Sinkron antar HP</h2></div>
+      <p class="help" style="margin-bottom:10px">HP utama memuat daftar barang, lalu semua HP lain menerimanya otomatis. Hitungan tiap HP tidak ikut dikirim.</p>
+      <label class="field-label" for="sy-role">Peran HP ini</label>
+      <select id="sy-role">
+        <option value="off">Tidak aktif</option>
+        <option value="master">HP utama (kirim daftar)</option>
+        <option value="follower">HP lain (terima daftar)</option>
+      </select>
+      <div id="sy-fields" hidden style="display:grid;gap:10px;margin-top:10px">
+        <div>
+          <label class="field-label" for="sy-db">URL Firebase Realtime Database</label>
+          <input type="text" id="sy-db" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://nama-proyek-default-rtdb.firebaseio.com">
+        </div>
+        <div>
+          <label class="field-label" for="sy-room">Kode sesi (sama di semua HP)</label>
+          <input type="text" id="sy-room" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Contoh: so979-z51-des">
+        </div>
+        <div class="btnrow">
+          <button class="btn" id="sy-save" type="button">Simpan &amp; hubungkan</button>
+          <button class="btn ghost" id="sy-push" type="button" hidden>Kirim daftar sekarang</button>
+        </div>
+      </div>
+      <p class="note" id="sy-msg" role="status" aria-live="polite" style="margin-top:8px"></p>
+    </div>
 
     <div class="card">
       <label class="switch" style="margin-bottom:12px"><input type="checkbox" id="quick"><span>Mode cepat: setiap scan langsung ditambah 1, tanpa mengisi jumlah. Cocok kalau barang discan satu per satu.</span></label>
@@ -1057,6 +1084,7 @@ img{max-width:100%}
     $('load-msg').textContent = fmt(r.items.length) + ' barang dimuat.' + (r.bad.length ? ' ' + fmt(r.bad.length) + ' baris dilewati karena formatnya tidak cocok, contoh: ' + r.bad.slice(0, 2).join(' | ') : '');
     $('paste').value = '';
     renderAll();
+    syncPush();
   });
   twoTap($('reset-counts'), hasCounts, function () {
     S.items.forEach(function (i) { i.cnt = null; });
@@ -1118,6 +1146,115 @@ img{max-width:100%}
   if (window.claude && window.claude.use) {
     window.claude.use('downloads').then(function (d) { downloads = d; }).catch(function () { downloads = null; });
   }
+
+  /* ---------- Sinkron daftar barang: HP utama ke semua HP ---------- */
+
+  var SYNC_DEFAULT_DB = 'https://z51-825a7-default-rtdb.asia-southeast1.firebasedatabase.app'; /* isi URL Firebase di sini supaya HP lain tidak perlu mengetik */
+  var SK = 'stok-opname-sync';
+  var sy = { db: SYNC_DEFAULT_DB, room: '', role: 'off' };
+  try {
+    var sr = JSON.parse(localStorage.getItem(SK) || 'null');
+    if (sr) sy = Object.assign(sy, sr);
+  } catch (e) { /* abaikan */ }
+  function syncSaveCfg() { try { localStorage.setItem(SK, JSON.stringify(sy)); } catch (e) { /* abaikan */ } }
+  function syncReady() { return /^https:\/\/\S+$/.test(sy.db) && /^[A-Za-z0-9_-]{4,}$/.test(sy.room); }
+  function syncBase() { return sy.db.replace(/\/+$/, '') + '/rooms/' + encodeURIComponent(sy.room); }
+  function setSyncMsg(t, kind) {
+    var m = $('sy-msg');
+    m.textContent = t;
+    m.className = 'note' + (kind === 'ok' ? ' ok' : kind === 'err' ? ' warn' : '');
+  }
+  function nowTime() { return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+
+  function syncPush() {
+    if (sy.role !== 'master') return Promise.resolve();
+    if (!syncReady()) { setSyncMsg('Isi URL Firebase dan kode sesi (huruf/angka, minimal 4 karakter) dulu.', 'err'); return Promise.resolve(); }
+    if (!S.items.length || S.sample) { setSyncMsg('Muat daftar barang asli dulu sebelum dikirim.', 'err'); return Promise.resolve(); }
+    var v = Date.now();
+    var payload = {
+      v: v,
+      items: S.items.map(function (i) { return { plu: i.plu, bar: i.bar, name: i.name, sys: i.sys }; })
+    };
+    setSyncMsg('Mengirim ' + fmt(S.items.length) + ' barang…');
+    return fetch(syncBase() + '/list.json', { method: 'PUT', body: JSON.stringify(payload) }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      S.syncV = v; save();
+      setSyncMsg(fmt(S.items.length) + ' barang terkirim pukul ' + nowTime() + '. HP lain akan menerimanya dalam beberapa detik.', 'ok');
+    }).catch(function (err) {
+      setSyncMsg('Gagal mengirim (' + (err && err.message ? err.message : 'tidak ada koneksi') + '). Cek URL, aturan database, dan internet.', 'err');
+    });
+  }
+
+  function syncAdopt(d) {
+    var list = Array.isArray(d.items) ? d.items : Object.keys(d.items || {}).map(function (k) { return d.items[k]; });
+    list = list.filter(Boolean);
+    var old = {};
+    S.items.forEach(function (i) { if (i.cnt !== null) old[i.plu] = i.cnt; });
+    var keep = {};
+    var items = list.map(function (i) {
+      var plu = String(i.plu);
+      keep[plu] = 1;
+      return { plu: plu, bar: i.bar ? String(i.bar) : '', name: String(i.name), sys: Number(i.sys) || 0, cnt: old[plu] !== undefined ? old[plu] : null };
+    });
+    /* Hitungan barang yang hilang dari daftar baru dipindah ke "tidak terdaftar", jadi tidak hilang. */
+    S.items.forEach(function (i) {
+      if (i.cnt !== null && !keep[i.plu]) {
+        var k = i.bar || i.plu;
+        S.unknown[k] = (S.unknown[k] || 0) + i.cnt;
+      }
+    });
+    S.items = items; S.history = []; S.last = -1; S.sample = false; S.syncV = d.v;
+    buildIndex(S.items);
+    save(); renderAll();
+    setSyncMsg('Daftar baru diterima pukul ' + nowTime() + ': ' + fmt(items.length) + ' barang.', 'ok');
+  }
+
+  var pulling = false;
+  function syncPull() {
+    if (sy.role !== 'follower' || !syncReady() || pulling) return;
+    if (pend >= 0) return; /* jangan ganti daftar saat jumlah sedang diisi */
+    pulling = true;
+    fetch(syncBase() + '/list/v.json').then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (v) {
+      if (v === null) { setSyncMsg('Terhubung. Menunggu HP utama mengirim daftar.', ''); return null; }
+      if (v === S.syncV) { setSyncMsg('Terhubung, daftar sudah terbaru (dicek ' + nowTime() + ').', 'ok'); return null; }
+      return fetch(syncBase() + '/list.json').then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (d) { if (d && d.items) syncAdopt(d); });
+    }).catch(function (err) {
+      setSyncMsg('Tidak bisa terhubung (' + (err && err.message ? err.message : 'offline') + '), mencoba lagi otomatis.', 'err');
+    }).then(function () { pulling = false; });
+  }
+  setInterval(syncPull, 5000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) syncPull(); });
+  window.addEventListener('online', syncPull);
+
+  function syncShowFields() {
+    var r = $('sy-role').value;
+    $('sy-fields').hidden = r === 'off';
+    $('sy-fields').style.display = r === 'off' ? 'none' : 'grid';
+    $('sy-push').hidden = r !== 'master';
+  }
+  $('sy-role').value = sy.role;
+  $('sy-db').value = sy.db || '';
+  $('sy-room').value = sy.room || '';
+  syncShowFields();
+  $('sy-role').addEventListener('change', syncShowFields);
+  $('sy-save').addEventListener('click', function () {
+    sy.role = $('sy-role').value;
+    sy.db = $('sy-db').value.trim();
+    sy.room = $('sy-room').value.trim();
+    syncSaveCfg();
+    if (sy.role === 'off') { setSyncMsg('Sinkron dimatikan.', ''); return; }
+    if (!syncReady()) { setSyncMsg('URL harus diawali https:// dan kode sesi minimal 4 huruf/angka tanpa spasi.', 'err'); return; }
+    if (sy.role === 'follower') { setSyncMsg('Menghubungkan…'); syncPull(); }
+    else setSyncMsg('Siap. Tekan Kirim daftar sekarang, atau Muat data baru, untuk membagikan ke HP lain.', 'ok');
+  });
+  $('sy-push').addEventListener('click', syncPush);
+  if (sy.role === 'follower') syncPull();
 
   /* ---------- Mulai ---------- */
 

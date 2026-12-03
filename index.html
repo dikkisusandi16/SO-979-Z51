@@ -255,11 +255,48 @@ details.lhist summary { cursor: pointer; font-size: 14px; font-weight: 500; min-
 .entry-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .entry-row .btn { min-height: 54px; flex: 1 1 120px; font-size: 17px; }
 
+.sync-code { font-family: var(--font-mono); font-size: 18px; font-weight: 600; letter-spacing: 0.04em; background: var(--soft); padding: 10px 12px; border-radius: 6px; overflow-wrap: anywhere; user-select: all; margin: 4px 0 12px; }
+
+.repgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.repgrid .full { grid-column: 1 / -1; }
+
+/* Laporan cetak: kertas putih, hitam putih, dibaca seperti laporan sistem */
+#pv { position: fixed; inset: 0; z-index: 50; background: #6b7686; overflow: auto; }
+#pv-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); padding-top: calc(10px + env(safe-area-inset-top, 0px)); background: #132033; color: #fff; }
+#pv-bar .hint { font-size: 12px; opacity: 0.85; flex: 1 1 200px; }
+#pv-bar .btn { min-height: 40px; }
+#pv-bar .btn.ghost { color: #fff; border-color: rgba(255, 255, 255, 0.45); }
+#pv-pages { padding: 16px; display: grid; gap: 16px; justify-content: start; }
+.pg { background: #fff; color: #000; width: 1060px; padding: 22px 26px 26px; font-family: Arial, Helvetica, sans-serif; font-size: 12px; line-height: 1.3; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.pg .hd { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 24px; margin-bottom: 14px; }
+.pg .hd table { border-collapse: collapse; }
+.pg .hd td { padding: 1px 8px 1px 0; font-size: 12px; white-space: nowrap; }
+.pg .hal { text-align: right; font-size: 12px; }
+.pg table.t { width: 100%; border-collapse: collapse; }
+.pg table.t th { border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 4px 8px; font-weight: 400; text-align: center; font-size: 12px; }
+.pg table.t td { padding: 3px 8px; font-size: 12px; white-space: nowrap; }
+.pg table.t td.l { text-align: left; }
+.pg table.t td.c { text-align: center; }
+.pg table.t td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.pg table.t td.l.wide { white-space: normal; }
+.pg .mm { font-weight: 400; font-size: 11px; }
+.pg tr.sub td { border-top: 1px solid #000; padding-top: 6px; }
+.pg tr.tot td { border-top: 1px solid #000; border-bottom: 1px solid #000; font-weight: 700; padding: 5px 8px; }
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body > .wrap, body::before { display: none !important; }
+  body { background: #fff !important; padding: 0 !important; }
+  #pv:not([hidden]) { display: block !important; position: static !important; background: #fff !important; overflow: visible !important; }
+  #pv-bar { display: none !important; }
+  #pv-pages { padding: 0 !important; display: block !important; }
+  .pg { box-shadow: none !important; width: auto !important; padding: 0 !important; page-break-after: always; break-after: page; }
+  .pg:last-child { page-break-after: auto; break-after: auto; }
+}
+
 /* Data */
 .kv { display: flex; gap: 18px; flex-wrap: wrap; }
 .note { font-size: 13px; color: var(--muted); }
 .note.warn { color: var(--lebih); }
-.note.ok { color: var(--cocok); }
 .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .help { font-size: 13px; color: var(--muted); }
 .help code { font-family: var(--font-mono); font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
@@ -386,7 +423,10 @@ img{max-width:100%}
       <div class="sec-head"><h2>Kode tidak terdaftar</h2></div>
       <ul class="recent" id="unk"></ul>
     </div>
-    <div class="btnrow"><button class="btn" id="export" type="button">Simpan hasil sebagai CSV</button></div>
+    <div class="btnrow">
+      <button class="btn" id="print-open" type="button">Lihat dan cetak laporan</button>
+      <button class="btn ghost" id="export" type="button">Simpan hasil sebagai CSV</button>
+    </div>
     <p class="note" id="export-msg" role="status" aria-live="polite"></p>
   </section>
 
@@ -411,35 +451,53 @@ img{max-width:100%}
     </div>
     <p class="note" id="load-msg" role="status" aria-live="polite"></p>
 
-    <div class="card" id="sync-card">
-      <div class="sec-head"><h2>Sinkron antar HP</h2></div>
-      <p class="help" style="margin-bottom:10px">HP utama memuat daftar barang, lalu semua HP lain menerimanya otomatis. Hitungan tiap HP tidak ikut dikirim.</p>
-      <label class="field-label" for="sy-role">Peran HP ini</label>
-      <select id="sy-role">
-        <option value="off">Tidak aktif</option>
-        <option value="master">HP utama (kirim daftar)</option>
-        <option value="follower">HP lain (terima daftar)</option>
-      </select>
-      <div id="sy-fields" hidden style="display:grid;gap:10px;margin-top:10px">
-        <div>
-          <label class="field-label" for="sy-db">URL Firebase Realtime Database</label>
-          <input type="text" id="sy-db" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://nama-proyek-default-rtdb.firebaseio.com">
-        </div>
-        <div>
-          <label class="field-label" for="sy-room">Kode sesi (sama di semua HP)</label>
-          <input type="text" id="sy-room" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Contoh: so979-z51-des">
-        </div>
-        <div class="btnrow">
-          <button class="btn" id="sy-save" type="button">Simpan &amp; hubungkan</button>
-          <button class="btn ghost" id="sy-push" type="button" hidden>Kirim daftar sekarang</button>
-        </div>
-      </div>
-      <p class="note" id="sy-msg" role="status" aria-live="polite" style="margin-top:8px"></p>
-    </div>
-
     <div class="card">
       <label class="switch" style="margin-bottom:12px"><input type="checkbox" id="quick"><span>Mode cepat: setiap scan langsung ditambah 1, tanpa mengisi jumlah. Cocok kalau barang discan satu per satu.</span></label>
       <label class="switch"><input type="checkbox" id="hidekb"><span>Sembunyikan keyboard di HP saat scan. Nyalakan kalau memakai PDA atau scanner Bluetooth.</span></label>
+    </div>
+
+    <div class="card">
+      <div class="sec-head"><h2>Info laporan cetak</h2></div>
+      <div class="repgrid">
+        <div class="full"><label class="field-label" for="rep-toko">Toko</label><input type="text" id="rep-toko" autocomplete="off" placeholder="Nama toko"></div>
+        <div><label class="field-label" for="rep-rak">Rak</label><input type="text" id="rep-rak" autocomplete="off" placeholder="Contoh: 979"></div>
+        <div><label class="field-label" for="rep-pic">PIC rak</label><input type="text" id="rep-pic" autocomplete="off" placeholder="Nomor PIC"></div>
+        <div><label class="field-label" for="rep-edit">Edit SO</label><input type="text" id="rep-edit" autocomplete="off" placeholder="1"></div>
+        <div><label class="field-label" for="rep-jenis">Jenis SO</label><input type="text" id="rep-jenis" autocomplete="off" placeholder="3"></div>
+        <div class="full"><label class="field-label" for="rep-tgl">Tanggal SO</label><input type="date" id="rep-tgl"></div>
+      </div>
+      <p class="note" style="margin-top:8px">Dipakai di kepala laporan cetak. Rak otomatis diambil dari lokasi saat scan, atau dari isian Rak ini.</p>
+    </div>
+
+    <div class="card" id="sync-card">
+      <div class="sec-head"><h2>Sinkron HP dan PDA</h2></div>
+      <p class="help" style="margin-bottom:12px">Di HP: isi data barang, lalu buat kode. Di PDA: masukkan kode itu dan ambil data. Hitungan dari PDA bisa dikirim balik ke HP dengan tombol Kirim.</p>
+      <div id="sync-has" hidden>
+        <span class="field-label">Kode sinkron</span>
+        <div class="sync-code" id="sync-code"></div>
+        <div class="btnrow">
+          <button class="btn" id="sync-push" type="button">Kirim data ke kode</button>
+          <button class="btn ghost" id="sync-pull" type="button">Ambil data dari kode</button>
+          <button class="btn ghost small-btn" id="sync-off" type="button">Lepas kode</button>
+        </div>
+        <label class="field-label" for="sync-role" style="margin-top:14px">Peran perangkat ini</label>
+        <select id="sync-role">
+          <option value="manual">Manual (kirim dan ambil dengan tombol)</option>
+          <option value="send">Menghitung: kirim otomatis (untuk PDA)</option>
+          <option value="watch">Memantau: ambil otomatis tiap 10 detik (untuk HP)</option>
+        </select>
+        <p class="note" style="margin-top:6px">Pasang PDA sebagai Menghitung dan HP sebagai Memantau. HP lalu menampilkan hitungan, selisih, dan laporan dari PDA tanpa disentuh. Jangan menghitung di perangkat yang Memantau, karena datanya ditimpa data terbaru dari PDA.</p>
+      </div>
+      <div id="sync-none">
+        <button class="btn" id="sync-new" type="button">Buat kode dari data ini</button>
+        <label class="field-label" for="sync-in" style="margin-top:14px">Sudah punya kode? Masukkan di sini</label>
+        <div class="scanrow">
+          <div class="grow"><input type="text" id="sync-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Kode dari HP"></div>
+          <button class="btn" id="sync-use" type="button" style="min-height:44px">Ambil data</button>
+        </div>
+      </div>
+      <p class="note" id="sync-msg" role="status" aria-live="polite" style="margin-top:10px"></p>
+      <p class="note" style="margin-top:6px">Data dititipkan di layanan penyimpanan publik jsonblob.com. Siapa pun yang tahu kodenya bisa membaca dan mengubah data, jadi jangan bagikan kodenya.</p>
     </div>
 
     <div class="btnrow">
@@ -449,6 +507,15 @@ img{max-width:100%}
     <p class="note warn" id="store-note" hidden>Penyimpanan di browser ini tidak aktif, jadi hitungan hilang kalau halaman ditutup. Simpan CSV secara berkala.</p>
     <p class="note">Data dan hitungan tersimpan di browser perangkat ini saja. Pakai Simpan CSV di tab Selisih untuk cadangan atau untuk dibuka di Excel.</p>
   </section>
+</div>
+
+<div id="pv" hidden role="dialog" aria-label="Laporan cetak">
+  <div id="pv-bar">
+    <button class="btn" id="pv-print" type="button">Cetak</button>
+    <button class="btn ghost" id="pv-close" type="button">Tutup</button>
+    <span class="hint" id="pv-hint">Di jendela cetak pilih printer, atau pilih Simpan sebagai PDF.</span>
+  </div>
+  <div id="pv-pages"></div>
 </div>
 
 <script>
@@ -568,8 +635,9 @@ img{max-width:100%}
 
   /* ---------- State ---------- */
 
-  var S = { items: [], unknown: {}, history: [], logs: {}, loc: '', quick: false, zero: false, sample: false, hideKb: false, last: -1 };
+  var S = { items: [], unknown: {}, history: [], logs: {}, loc: '', rep: {}, quick: false, zero: false, sample: false, hideKb: false, last: -1 };
   var storeOk = true;
+  var booted = false;
   var view = { tab: 'scan', filter: 'all', q: '', sort: 'data', limit: 200, open: {} };
 
   function loadState() {
@@ -586,6 +654,7 @@ img{max-width:100%}
     try { localStorage.setItem(KEY, JSON.stringify(S)); storeOk = true; }
     catch (e) { storeOk = false; }
     $('store-note').hidden = storeOk;
+    if (booted && S.sync && S.sync.role === 'send') schedulePush();
   }
 
   var stored = loadState();
@@ -929,6 +998,7 @@ img{max-width:100%}
     $('hidekb').checked = !!S.hideKb;
     $('quick').checked = !!S.quick;
     $('qty-wrap').hidden = !S.quick;
+    renderSync();
     $('scan-input').setAttribute('inputmode', S.hideKb ? 'none' : 'text');
     $('store-note').hidden = storeOk;
   }
@@ -1084,7 +1154,6 @@ img{max-width:100%}
     $('load-msg').textContent = fmt(r.items.length) + ' barang dimuat.' + (r.bad.length ? ' ' + fmt(r.bad.length) + ' baris dilewati karena formatnya tidak cocok, contoh: ' + r.bad.slice(0, 2).join(' | ') : '');
     $('paste').value = '';
     renderAll();
-    syncPush();
   });
   twoTap($('reset-counts'), hasCounts, function () {
     S.items.forEach(function (i) { i.cnt = null; });
@@ -1097,6 +1166,276 @@ img{max-width:100%}
     buildIndex(S.items);
     save(); renderAll();
     $('load-msg').textContent = 'Semua data dihapus. Tempel daftar barang untuk mulai lagi.';
+  });
+
+  /* ---------- Sinkron HP dan PDA (jsonblob.com) ---------- */
+
+  var API = 'https://jsonblob.com/api/jsonBlob';
+  var JSON_HEAD = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+  var pushTimer = null, watchTimer = null, lastT = 0;
+
+  function role() { return S.sync && S.sync.role ? S.sync.role : 'manual'; }
+  function syncMsg(t, kind) {
+    var m = $('sync-msg');
+    m.textContent = t;
+    m.className = 'note' + (kind === 'err' ? ' warn' : '');
+  }
+  function snapshot(t) {
+    return JSON.stringify({ v: 1, t: t, items: S.items, unknown: S.unknown, logs: S.logs });
+  }
+  function jfetch(url, opt) {
+    return fetch(url, opt).then(function (r) {
+      if (!r.ok) { var e = new Error('http ' + r.status); e.status = r.status; throw e; }
+      return r;
+    });
+  }
+  function failText(e) {
+    if (e && e.status === 404) return 'Kode tidak ditemukan. Cek lagi kodenya.';
+    if (e && e.message === 'noid') return 'Layanan tidak mengembalikan kode, jadi kode belum bisa dibuat. Coba lagi nanti.';
+    if (e && e.message === 'bad') return 'Isi kode itu bukan data stok opname.';
+    return 'Tidak bisa terhubung. Cek internet, lalu coba lagi.';
+  }
+  function setBusy(b) {
+    ['sync-new', 'sync-push', 'sync-pull', 'sync-use'].forEach(function (id) { $(id).disabled = b; });
+  }
+
+  function createCode() {
+    if (!S.items.length) { syncMsg('Belum ada data barang untuk dikirim.', 'err'); return; }
+    setBusy(true); syncMsg('Membuat kode...', '');
+    var t = Date.now();
+    jfetch(API, { method: 'POST', headers: JSON_HEAD, body: snapshot(t) })
+      .then(function (r) {
+        var loc = r.headers.get('Location') || '';
+        var id = loc.replace(/\/+$/, '').split('/').pop();
+        if (!id) throw new Error('noid');
+        S.sync = { id: id, role: 'manual' };
+        lastT = t;
+        save();
+        syncMsg('Kode dibuat. Masukkan kode ini di PDA.', 'ok');
+      })
+      .catch(function (e) { syncMsg(failText(e), 'err'); })
+      .then(function () { setBusy(false); renderSync(); });
+  }
+
+  function pushNow() {
+    if (!S.sync || !S.sync.id) return Promise.resolve();
+    var t = Date.now();
+    return jfetch(API + '/' + encodeURIComponent(S.sync.id), { method: 'PUT', headers: JSON_HEAD, body: snapshot(t) })
+      .then(function () { lastT = t; syncMsg('Terkirim pukul ' + fmtTime(Date.now()) + '.', 'ok'); })
+      .catch(function (e) { syncMsg(failText(e), 'err'); });
+  }
+  function schedulePush() {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushNow, 2500);
+  }
+
+  function cleanLogs(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    Object.keys(raw).forEach(function (k) {
+      if (!Array.isArray(raw[k])) return;
+      out[k] = raw[k].map(function (e) {
+        return { t: Number(e && e.t) || 0, d: Number(e && e.d) || 0, loc: String((e && e.loc) || ''), k: e && e.k === 'c' ? 'c' : 's' };
+      });
+    });
+    return out;
+  }
+  /* Terapkan data dari kode. silent = pembaruan otomatis di perangkat pemantau. */
+  function applyRemote(d, silent) {
+    if (!d || !Array.isArray(d.items)) throw new Error('bad');
+    var items = d.items.filter(function (i) { return i && i.plu !== undefined && i.name !== undefined; }).map(function (i) {
+      return {
+        plu: String(i.plu), bar: i.bar ? String(i.bar) : '', name: String(i.name),
+        sys: Number(i.sys) || 0, cnt: (i.cnt === null || i.cnt === undefined) ? null : Number(i.cnt) || 0
+      };
+    });
+    if (!items.length) throw new Error('bad');
+    var unk = {};
+    if (d.unknown && typeof d.unknown === 'object') {
+      Object.keys(d.unknown).forEach(function (k) { unk[k] = Number(d.unknown[k]) || 0; });
+    }
+    S.items = items; S.unknown = unk; S.logs = cleanLogs(d.logs);
+    S.sample = false;
+    if (!silent) {
+      S.history = []; S.last = -1;
+      pend = -1; $('entry').hidden = true;
+    } else if (S.last >= S.items.length) {
+      S.last = -1;
+    }
+    lastT = Number(d.t) || 0;
+    buildIndex(S.items);
+    save(); renderAll();
+    if (!$('pv').hidden) buildReport();
+    return items.length;
+  }
+  function pullFrom(id) {
+    setBusy(true); syncMsg('Mengambil data...', '');
+    return jfetch(API + '/' + encodeURIComponent(id), { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var n = applyRemote(d, false);
+        S.sync = { id: id, role: role() };
+        save();
+        syncMsg('Data diambil: ' + fmt(n) + ' barang.', 'ok');
+      })
+      .catch(function (e) { syncMsg(failText(e), 'err'); })
+      .then(function () { setBusy(false); renderSync(); });
+  }
+
+  /* Perangkat pemantau: cek data terbaru tiap 10 detik. */
+  function watchTick() {
+    if (!S.sync || !S.sync.id || role() !== 'watch' || document.hidden) return;
+    jfetch(API + '/' + encodeURIComponent(S.sync.id), { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (role() !== 'watch') return;
+        if (d && (Number(d.t) || 0) > lastT) {
+          applyRemote(d, true);
+          syncMsg('Diperbarui pukul ' + fmtTime(Date.now()) + '.', 'ok');
+        } else {
+          syncMsg('Terhubung. Belum ada perubahan, dicek pukul ' + fmtTime(Date.now()) + '.', 'ok');
+        }
+      })
+      .catch(function (e) { syncMsg(failText(e), 'err'); });
+  }
+  function ensureWatch() {
+    clearInterval(watchTimer); watchTimer = null;
+    if (S.sync && S.sync.id && role() === 'watch') {
+      watchTimer = setInterval(watchTick, 10000);
+      watchTick();
+    }
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) watchTick(); });
+
+  function renderSync() {
+    var has = !!(S.sync && S.sync.id);
+    $('sync-has').hidden = !has;
+    $('sync-none').hidden = has;
+    if (has) {
+      $('sync-code').textContent = S.sync.id;
+      $('sync-role').value = role();
+    }
+  }
+
+  $('sync-new').addEventListener('click', createCode);
+  $('sync-push').addEventListener('click', function () {
+    setBusy(true); syncMsg('Mengirim...', '');
+    pushNow().then(function () { setBusy(false); });
+  });
+  twoTap($('sync-pull'), hasCounts, function () { pullFrom(S.sync.id); });
+  twoTap($('sync-use'), hasCounts, function () {
+    var c = $('sync-in').value.trim();
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(c)) { syncMsg('Kode tidak valid. Periksa lagi kodenya.', 'err'); return; }
+    pullFrom(c);
+  });
+  $('sync-off').addEventListener('click', function () {
+    S.sync = null; clearTimeout(pushTimer); ensureWatch(); save(); renderSync();
+    syncMsg('Kode dilepas. Data yang sudah dikirim tetap ada di layanan.', '');
+  });
+  $('sync-role').addEventListener('change', function () {
+    if (!S.sync) return;
+    S.sync.role = $('sync-role').value;
+    save();
+    ensureWatch();
+    if (role() === 'send') schedulePush();
+    if (role() === 'manual') syncMsg('', '');
+  });
+
+  /* ---------- Laporan cetak ---------- */
+
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  var PER_PAGE = 22;
+  var REP_KEYS = ['toko', 'rak', 'pic', 'edit', 'jenis', 'tgl'];
+
+  function repv() {
+    var r = S.rep || {};
+    return { toko: r.toko || '', rak: r.rak || '', pic: r.pic || '', edit: r.edit || '', jenis: r.jenis || '', tgl: r.tgl || today() };
+  }
+  function fmtD(iso) {
+    var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? m[3] + '-' + MON[parseInt(m[2], 10) - 1] + '-' + m[1] : String(iso);
+  }
+  function pm(n) { return n > 0 ? '+' + fmt(n) : n < 0 ? '-' + fmt(-n) : '0'; }
+  function lastLoc(plu) {
+    var a = (S.logs && S.logs[plu]) || [];
+    for (var i = a.length - 1; i >= 0; i--) { if (a[i].k !== 'c' && a[i].loc) return a[i].loc; }
+    return '';
+  }
+  function reportRows() {
+    var rows = [], r = repv();
+    S.items.forEach(function (it) {
+      var c = eff(it);
+      if (c === null) return;
+      var d = c - it.sys;
+      if (d === 0) return;
+      rows.push({ it: it, c: c, d: d, loc: lastLoc(it.plu) || r.rak });
+    });
+    return rows;
+  }
+  function pageHtml(rows, no, total, sums) {
+    var r = repv();
+    var h = '<section class="pg"><div class="hd">' +
+      '<table><tr><td>Report</td><td>: SELISIH STOCK OPNAME</td></tr>' +
+      '<tr><td>Toko</td><td>: ' + esc(r.toko || '-') + '</td></tr>' +
+      '<tr><td>Edit SO</td><td>: ' + esc(r.edit || '-') + '</td></tr></table>' +
+      '<table><tr><td>Tanggal SO</td><td>: ' + esc(fmtD(r.tgl)) + '</td></tr>' +
+      '<tr><td>Tanggal Cetak</td><td>: ' + esc(fmtD(today())) + '</td></tr>' +
+      '<tr><td>Jenis SO</td><td>: ' + esc(r.jenis || '-') + '</td></tr></table>' +
+      '<div class="hal">Hal: ' + no + ' / ' + total + '</div></div>' +
+      '<table class="t"><thead><tr><th>Rak</th><th>Plu</th><th>Deskripsi</th><th>PIC RAK</th>' +
+      '<th>Stok<br>Sistem</th><th>Stok<br>Hitung</th><th>Selisih<br>Qty</th></tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="7" class="c" style="padding:18px 8px">Tidak ada selisih. Semua barang yang sudah dihitung cocok dengan stok sistem.</td></tr>';
+    rows.forEach(function (x) {
+      h += '<tr><td class="c">' + esc(x.loc) + '</td><td class="n">' + esc(x.it.plu) + '</td><td class="l wide">' + esc(x.it.name) +
+        '</td><td class="c">' + esc(r.pic) + '</td><td class="n">' + fmt(x.it.sys) + '</td><td class="n">' + fmt(x.c) +
+        '</td><td class="n">' + pm(x.d) + '</td></tr>';
+    });
+    h += '</tbody>';
+    if (sums) {
+      h += '<tfoot><tr class="sub"><td colspan="4" class="l">Sub Total</td><td class="n">' + fmt(sums.sys) + '</td><td class="n">' + fmt(sums.cnt) +
+        '</td><td class="n">' + pm(sums.plus + sums.minus) + '</td></tr>' +
+        '<tr class="tot"><td colspan="6" class="l">Total Selisih Stock Opname <span class="mm">(minus ' + pm(sums.minus) + ', plus ' + pm(sums.plus) + ')</span></td><td class="n">' + pm(sums.plus + sums.minus) + '</td></tr></tfoot>';
+    }
+    return h + '</table></section>';
+  }
+  function buildReport() {
+    var rows = reportRows(), pages = [];
+    for (var i = 0; i < rows.length; i += PER_PAGE) pages.push(rows.slice(i, i + PER_PAGE));
+    if (!pages.length) pages.push([]);
+    var sums = { sys: 0, cnt: 0, minus: 0, plus: 0 };
+    rows.forEach(function (x) {
+      sums.sys += x.it.sys; sums.cnt += x.c;
+      if (x.d < 0) sums.minus += x.d; else sums.plus += x.d;
+    });
+    $('pv-pages').innerHTML = pages.map(function (pg, k) {
+      return pageHtml(pg, k + 1, pages.length, k === pages.length - 1 ? sums : null);
+    }).join('');
+  }
+  function fillRep() {
+    var r = repv();
+    REP_KEYS.forEach(function (k) { $('rep-' + k).value = r[k]; });
+  }
+  REP_KEYS.forEach(function (k) {
+    $('rep-' + k).addEventListener('input', function () {
+      if (!S.rep) S.rep = {};
+      S.rep[k] = this.value.trim();
+      save();
+    });
+  });
+  $('print-open').addEventListener('click', function () {
+    buildReport();
+    $('pv').hidden = false;
+    $('pv').scrollTop = 0;
+    $('pv-hint').textContent = 'Di jendela cetak pilih printer, atau pilih Simpan sebagai PDF.';
+    $('pv-print').focus();
+  });
+  $('pv-close').addEventListener('click', function () { $('pv').hidden = true; });
+  $('pv-print').addEventListener('click', function () {
+    try { window.print(); }
+    catch (e) { $('pv-hint').textContent = 'Cetak tidak tersedia di tampilan ini. Buka halaman ini langsung di browser.'; }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('pv').hidden) $('pv').hidden = true;
   });
 
   /* ---------- Ekspor ---------- */
@@ -1147,115 +1486,6 @@ img{max-width:100%}
     window.claude.use('downloads').then(function (d) { downloads = d; }).catch(function () { downloads = null; });
   }
 
-  /* ---------- Sinkron daftar barang: HP utama ke semua HP ---------- */
-
-  var SYNC_DEFAULT_DB = 'https://z51-825a7-default-rtdb.asia-southeast1.firebasedatabase.app'; /* isi URL Firebase di sini supaya HP lain tidak perlu mengetik */
-  var SK = 'stok-opname-sync';
-  var sy = { db: SYNC_DEFAULT_DB, room: '', role: 'off' };
-  try {
-    var sr = JSON.parse(localStorage.getItem(SK) || 'null');
-    if (sr) sy = Object.assign(sy, sr);
-  } catch (e) { /* abaikan */ }
-  function syncSaveCfg() { try { localStorage.setItem(SK, JSON.stringify(sy)); } catch (e) { /* abaikan */ } }
-  function syncReady() { return /^https:\/\/\S+$/.test(sy.db) && /^[A-Za-z0-9_-]{4,}$/.test(sy.room); }
-  function syncBase() { return sy.db.replace(/\/+$/, '') + '/rooms/' + encodeURIComponent(sy.room); }
-  function setSyncMsg(t, kind) {
-    var m = $('sy-msg');
-    m.textContent = t;
-    m.className = 'note' + (kind === 'ok' ? ' ok' : kind === 'err' ? ' warn' : '');
-  }
-  function nowTime() { return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
-
-  function syncPush() {
-    if (sy.role !== 'master') return Promise.resolve();
-    if (!syncReady()) { setSyncMsg('Isi URL Firebase dan kode sesi (huruf/angka, minimal 4 karakter) dulu.', 'err'); return Promise.resolve(); }
-    if (!S.items.length || S.sample) { setSyncMsg('Muat daftar barang asli dulu sebelum dikirim.', 'err'); return Promise.resolve(); }
-    var v = Date.now();
-    var payload = {
-      v: v,
-      items: S.items.map(function (i) { return { plu: i.plu, bar: i.bar, name: i.name, sys: i.sys }; })
-    };
-    setSyncMsg('Mengirim ' + fmt(S.items.length) + ' barang…');
-    return fetch(syncBase() + '/list.json', { method: 'PUT', body: JSON.stringify(payload) }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      S.syncV = v; save();
-      setSyncMsg(fmt(S.items.length) + ' barang terkirim pukul ' + nowTime() + '. HP lain akan menerimanya dalam beberapa detik.', 'ok');
-    }).catch(function (err) {
-      setSyncMsg('Gagal mengirim (' + (err && err.message ? err.message : 'tidak ada koneksi') + '). Cek URL, aturan database, dan internet.', 'err');
-    });
-  }
-
-  function syncAdopt(d) {
-    var list = Array.isArray(d.items) ? d.items : Object.keys(d.items || {}).map(function (k) { return d.items[k]; });
-    list = list.filter(Boolean);
-    var old = {};
-    S.items.forEach(function (i) { if (i.cnt !== null) old[i.plu] = i.cnt; });
-    var keep = {};
-    var items = list.map(function (i) {
-      var plu = String(i.plu);
-      keep[plu] = 1;
-      return { plu: plu, bar: i.bar ? String(i.bar) : '', name: String(i.name), sys: Number(i.sys) || 0, cnt: old[plu] !== undefined ? old[plu] : null };
-    });
-    /* Hitungan barang yang hilang dari daftar baru dipindah ke "tidak terdaftar", jadi tidak hilang. */
-    S.items.forEach(function (i) {
-      if (i.cnt !== null && !keep[i.plu]) {
-        var k = i.bar || i.plu;
-        S.unknown[k] = (S.unknown[k] || 0) + i.cnt;
-      }
-    });
-    S.items = items; S.history = []; S.last = -1; S.sample = false; S.syncV = d.v;
-    buildIndex(S.items);
-    save(); renderAll();
-    setSyncMsg('Daftar baru diterima pukul ' + nowTime() + ': ' + fmt(items.length) + ' barang.', 'ok');
-  }
-
-  var pulling = false;
-  function syncPull() {
-    if (sy.role !== 'follower' || !syncReady() || pulling) return;
-    if (pend >= 0) return; /* jangan ganti daftar saat jumlah sedang diisi */
-    pulling = true;
-    fetch(syncBase() + '/list/v.json').then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (v) {
-      if (v === null) { setSyncMsg('Terhubung. Menunggu HP utama mengirim daftar.', ''); return null; }
-      if (v === S.syncV) { setSyncMsg('Terhubung, daftar sudah terbaru (dicek ' + nowTime() + ').', 'ok'); return null; }
-      return fetch(syncBase() + '/list.json').then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      }).then(function (d) { if (d && d.items) syncAdopt(d); });
-    }).catch(function (err) {
-      setSyncMsg('Tidak bisa terhubung (' + (err && err.message ? err.message : 'offline') + '), mencoba lagi otomatis.', 'err');
-    }).then(function () { pulling = false; });
-  }
-  setInterval(syncPull, 5000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) syncPull(); });
-  window.addEventListener('online', syncPull);
-
-  function syncShowFields() {
-    var r = $('sy-role').value;
-    $('sy-fields').hidden = r === 'off';
-    $('sy-fields').style.display = r === 'off' ? 'none' : 'grid';
-    $('sy-push').hidden = r !== 'master';
-  }
-  $('sy-role').value = sy.role;
-  $('sy-db').value = sy.db || '';
-  $('sy-room').value = sy.room || '';
-  syncShowFields();
-  $('sy-role').addEventListener('change', syncShowFields);
-  $('sy-save').addEventListener('click', function () {
-    sy.role = $('sy-role').value;
-    sy.db = $('sy-db').value.trim();
-    sy.room = $('sy-room').value.trim();
-    syncSaveCfg();
-    if (sy.role === 'off') { setSyncMsg('Sinkron dimatikan.', ''); return; }
-    if (!syncReady()) { setSyncMsg('URL harus diawali https:// dan kode sesi minimal 4 huruf/angka tanpa spasi.', 'err'); return; }
-    if (sy.role === 'follower') { setSyncMsg('Menghubungkan…'); syncPull(); }
-    else setSyncMsg('Siap. Tekan Kirim daftar sekarang, atau Muat data baru, untuk membagikan ke HP lain.', 'ok');
-  });
-  $('sy-push').addEventListener('click', syncPush);
-  if (sy.role === 'follower') syncPull();
-
   /* ---------- Mulai ---------- */
 
   $('loc').value = S.loc || '';
@@ -1263,6 +1493,9 @@ img{max-width:100%}
   $('zero').checked = !!S.zero;
   save();
   renderAll();
+  fillRep();
+  ensureWatch();
+  booted = true;
   var h0 = location.hash.slice(1);
   showTab(h0 || 'scan', true);
 })();
